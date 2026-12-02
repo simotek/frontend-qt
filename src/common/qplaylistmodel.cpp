@@ -23,6 +23,7 @@
 #include <projectM-4/playlist.h>
 
 #include <QIcon>
+#include <QFont>
 #include <QXmlStreamReader>
 #include <QtDebug>
 #include <QFileInfo>
@@ -93,6 +94,15 @@ QVariant QPlaylistModel::data(const QModelIndex & index, int role) const
                     name.chop(5);  // Remove ".milk"
                 }
                 return name;
+            }
+            return QVariant();
+        }
+
+        case Qt::FontRole: {
+            if (row == m_loadingRow) {
+                QFont font;
+                font.setBold(true);
+                return font;
             }
             return QVariant();
         }
@@ -313,4 +323,27 @@ void QPlaylistModel::updateItemHighlights()
     if (rows > 0) {
         emit dataChanged(index(0, 0), index(rows - 1, 0));
     }
+}
+
+void QPlaylistModel::setLoadingRow(int row)
+{
+    if (m_loadingRow == row)
+        return;
+
+    int oldRow = m_loadingRow;
+    m_loadingRow = row;
+
+    if (oldRow >= 0 && oldRow < rowCount()) {
+        QModelIndex idx = index(oldRow, 0);
+        emit dataChanged(idx, idx);
+    }
+    if (m_loadingRow >= 0 && m_loadingRow < rowCount()) {
+        QModelIndex idx = index(m_loadingRow, 0);
+        emit dataChanged(idx, idx);
+    }
+}
+
+void QPlaylistModel::clearLoadingRow()
+{
+    setLoadingRow(-1);
 }

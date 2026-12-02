@@ -272,6 +272,11 @@ void QProjectM_MainWindow::updatePlaylistSelection ( bool hardCut )
 	    index < static_cast<uint32_t>(historyHash[previousFilter]->size())) {
 		*activePresetIndex = (*historyHash[previousFilter])[index];
 	}
+
+	if (playlistModel) {
+		playlistModel->clearLoadingRow();
+		playlistModel->updateItemHighlights();
+	}
 }
 
 void QProjectM_MainWindow::selectPlaylistItem ( const QModelIndex & index )
@@ -289,8 +294,11 @@ void QProjectM_MainWindow::selectPlaylistItem ( int rowIndex)
 	// Defer to paintGL where the GL context is current (preset loading compiles shaders)
 	if (playlistModel && playlistModel->playlistHandle()) {
 		auto* playlist = playlistModel->playlistHandle();
-		qprojectMWidget()->queueGLOperation([playlist, rowIndex]() {
+		playlistModel->setLoadingRow(rowIndex);
+		auto* model = playlistModel;
+		qprojectMWidget()->queueGLOperation([model, playlist, rowIndex]() {
 			projectm_playlist_set_position(playlist, static_cast<uint32_t>(rowIndex), false);
+			QMetaObject::invokeMethod(model, "clearLoadingRow", Qt::QueuedConnection);
 		});
 	}
 	*activePresetIndex = rowIndex;
@@ -333,8 +341,11 @@ void QProjectM_MainWindow::postProjectM_Initialize()
 		if (playlistModel && playlistModel->playlistHandle()) {
 			auto* playlist = playlistModel->playlistHandle();
 			if (projectm_playlist_size(playlist) > 0) {
-				m_QProjectMWidget->queueGLOperation([playlist]() {
+				playlistModel->setLoadingRow(0);
+				auto* model = playlistModel;
+				m_QProjectMWidget->queueGLOperation([model, playlist]() {
 					projectm_playlist_set_position(playlist, 0, true);
+					QMetaObject::invokeMethod(model, "clearLoadingRow", Qt::QueuedConnection);
 				});
 			}
 		}
@@ -651,8 +662,11 @@ void QProjectM_MainWindow::keyReleaseEvent ( QKeyEvent * e )
 				uint32_t size = projectm_playlist_size(playlist);
 				if (size > 0) {
 					uint32_t randomIndex = QRandomGenerator::global()->bounded(size);
-					qprojectMWidget()->queueGLOperation([playlist, randomIndex]() {
+					playlistModel->setLoadingRow(static_cast<int>(randomIndex));
+					auto* model = playlistModel;
+					qprojectMWidget()->queueGLOperation([model, playlist, randomIndex]() {
 						projectm_playlist_set_position(playlist, randomIndex, false);
+						QMetaObject::invokeMethod(model, "clearLoadingRow", Qt::QueuedConnection);
 					});
 				}
 			}
@@ -668,8 +682,15 @@ void QProjectM_MainWindow::keyReleaseEvent ( QKeyEvent * e )
 			}
 			if (playlistModel && playlistModel->playlistHandle()) {
 				auto* playlist = playlistModel->playlistHandle();
-				qprojectMWidget()->queueGLOperation([playlist]() {
+				uint32_t size = projectm_playlist_size(playlist);
+				if (size > 0) {
+					uint32_t nextIndex = (projectm_playlist_get_position(playlist) + 1) % size;
+					playlistModel->setLoadingRow(static_cast<int>(nextIndex));
+				}
+				auto* model = playlistModel;
+				qprojectMWidget()->queueGLOperation([model, playlist]() {
 					projectm_playlist_play_next(playlist, false);
+					QMetaObject::invokeMethod(model, "clearLoadingRow", Qt::QueuedConnection);
 				});
 			}
 			return;
@@ -684,8 +705,16 @@ void QProjectM_MainWindow::keyReleaseEvent ( QKeyEvent * e )
 			}
 			if (playlistModel && playlistModel->playlistHandle()) {
 				auto* playlist = playlistModel->playlistHandle();
-				qprojectMWidget()->queueGLOperation([playlist]() {
+				uint32_t size = projectm_playlist_size(playlist);
+				if (size > 0) {
+					uint32_t currentPos = projectm_playlist_get_position(playlist);
+					uint32_t prevIndex = (currentPos + size - 1) % size;
+					playlistModel->setLoadingRow(static_cast<int>(prevIndex));
+				}
+				auto* model = playlistModel;
+				qprojectMWidget()->queueGLOperation([model, playlist]() {
 					projectm_playlist_play_previous(playlist, false);
+					QMetaObject::invokeMethod(model, "clearLoadingRow", Qt::QueuedConnection);
 				});
 			}
 			return;
@@ -1215,8 +1244,11 @@ void QProjectM_MainWindow::presetHardCut() {
 	if (playlistModel && playlistModel->playlistHandle()) {
 		auto* playlist = playlistModel->playlistHandle();
 		uint32_t row = static_cast<uint32_t>(selectedPlaylistIndexes[0].row());
-		qprojectMWidget()->queueGLOperation([playlist, row]() {
+		playlistModel->setLoadingRow(static_cast<int>(row));
+		auto* model = playlistModel;
+		qprojectMWidget()->queueGLOperation([model, playlist, row]() {
 			projectm_playlist_set_position(playlist, row, true);
+			QMetaObject::invokeMethod(model, "clearLoadingRow", Qt::QueuedConnection);
 		});
 	}
 }
@@ -1230,8 +1262,11 @@ void QProjectM_MainWindow::presetSoftCut() {
 	if (playlistModel && playlistModel->playlistHandle()) {
 		auto* playlist = playlistModel->playlistHandle();
 		uint32_t row = static_cast<uint32_t>(selectedPlaylistIndexes[0].row());
-		qprojectMWidget()->queueGLOperation([playlist, row]() {
+		playlistModel->setLoadingRow(static_cast<int>(row));
+		auto* model = playlistModel;
+		qprojectMWidget()->queueGLOperation([model, playlist, row]() {
 			projectm_playlist_set_position(playlist, row, false);
+			QMetaObject::invokeMethod(model, "clearLoadingRow", Qt::QueuedConnection);
 		});
 	}
 }
@@ -1468,6 +1503,10 @@ void QProjectM_MainWindow::presetRatingChanged( unsigned int index, int rating)
 }
 
 void QProjectM_MainWindow::handleFailedPresetSwitch(const QString & filename, const QString & message) {
+	if (playlistModel) {
+		playlistModel->clearLoadingRow();
+	}
+
 	// projectM 4.x: Callback now provides filename instead of index
 	qDebug() << "handleFailedPresetSwitch";
 	const QString status = QString("Error switching to preset %1 (%2)")

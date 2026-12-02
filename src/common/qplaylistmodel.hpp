@@ -98,6 +98,9 @@ void clearItems();
 
 public slots:
 	void updateItemHighlights();
+	void setLoadingRow(int row);
+	void clearLoadingRow();
+	int loadingRow() const { return m_loadingRow; }
 	
 	 private:
 	void readPlaylistItem(QXmlStreamReader & reader);
@@ -106,6 +109,7 @@ public slots:
 	projectm_playlist* m_playlist;  // projectM 4.x: Separate playlist handle
 	QString m_playlistName;
 	QString m_playlistDesc;
+	int m_loadingRow{-1};
 };
 
 #endif
