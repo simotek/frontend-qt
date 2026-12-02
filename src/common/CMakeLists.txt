@@ -3,6 +3,7 @@ add_library(projectM-Qt-Common STATIC
         configfile.cpp
         configfile.hpp
         nullable.hpp
+        qmarqueelabel.hpp
         qplaylistfiledialog.cpp
         qplaylistfiledialog.hpp
         qplaylistmodel.cpp

@@ -153,6 +153,10 @@ void setShuffleEnabled(int state);
       void setMenuBarVisible(bool visible);
       void setStatusBarVisible(bool visible);
       void setPlaylistDockVisible(bool visible);
+      void setPlayerDockVisible(bool visible);
+      void playPreviousPreset();
+      void playNextPreset();
+      void toggleShuffle();
 
 	
       private:

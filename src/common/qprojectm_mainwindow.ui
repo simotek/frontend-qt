@@ -53,6 +53,7 @@
     <addaction name="actionToggleMenuBar"/>
     <addaction name="actionToggleStatusBar"/>
     <addaction name="actionTogglePlaylistDock"/>
+    <addaction name="actionTogglePlayerDock"/>
    </widget>
    <widget class="QMenu" name="menuSettings">
     <property name="title">
@@ -395,6 +396,133 @@ p, li { white-space: pre-wrap; }
     </layout>
    </widget>
   </widget>
+  <widget class="QDockWidget" name="playerDockWidget">
+   <property name="sizePolicy">
+    <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+     <horstretch>0</horstretch>
+     <verstretch>0</verstretch>
+    </sizepolicy>
+   </property>
+   <property name="features">
+    <set>QDockWidget::DockWidgetFloatable|QDockWidget::DockWidgetMovable|QDockWidget::DockWidgetClosable</set>
+   </property>
+   <property name="windowTitle">
+    <string>Player</string>
+   </property>
+   <attribute name="dockWidgetArea">
+    <number>8</number>
+   </attribute>
+   <widget class="QWidget" name="playerDockWidgetContents">
+    <layout class="QHBoxLayout" name="playerLayout">
+     <property name="leftMargin">
+      <number>6</number>
+     </property>
+     <property name="topMargin">
+      <number>4</number>
+     </property>
+     <property name="rightMargin">
+      <number>6</number>
+     </property>
+     <property name="bottomMargin">
+      <number>4</number>
+     </property>
+     <item>
+      <spacer name="playerLeftSpacer">
+       <property name="orientation">
+        <enum>Qt::Horizontal</enum>
+       </property>
+       <property name="sizeHint" stdset="0">
+        <size>
+         <width>40</width>
+         <height>20</height>
+        </size>
+       </property>
+      </spacer>
+     </item>
+     <item>
+      <widget class="QPushButton" name="prevPresetPushButton">
+       <property name="toolTip">
+        <string>Previous Preset (P)</string>
+       </property>
+       <property name="text">
+        <string/>
+       </property>
+       <property name="icon">
+        <iconset resource="application.qrc">
+         <normaloff>:/images/icons/hi16-action-projectm_back.png</normaloff>:/images/icons/hi16-action-projectm_back.png</iconset>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QMarqueeLabel" name="currentPresetLabel">
+       <property name="minimumSize">
+        <size>
+         <width>320</width>
+         <height>0</height>
+        </size>
+       </property>
+       <property name="maximumSize">
+        <size>
+         <width>320</width>
+         <height>16777215</height>
+        </size>
+       </property>
+       <property name="text">
+        <string>No preset loaded</string>
+       </property>
+       <property name="alignment">
+        <set>Qt::AlignCenter</set>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="nextPresetPushButton">
+       <property name="toolTip">
+        <string>Next Preset (N)</string>
+       </property>
+       <property name="text">
+        <string/>
+       </property>
+       <property name="icon">
+        <iconset resource="application.qrc">
+         <normaloff>:/images/icons/hi16-action-projectm_next.png</normaloff>:/images/icons/hi16-action-projectm_next.png</iconset>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="shufflePushButton">
+       <property name="checkable">
+        <bool>true</bool>
+       </property>
+       <property name="toolTip">
+        <string>Toggle Shuffle (Y)</string>
+       </property>
+       <property name="text">
+        <string/>
+       </property>
+       <property name="icon">
+        <iconset resource="application.qrc">
+         <normaloff>:/images/icons/hi16-action-projectm_random_no.png</normaloff>
+         <normalon>:/images/icons/hi16-action-projectm_random.png</normalon>:/images/icons/hi16-action-projectm_random_no.png</iconset>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <spacer name="playerRightSpacer">
+       <property name="orientation">
+        <enum>Qt::Horizontal</enum>
+       </property>
+       <property name="sizeHint" stdset="0">
+        <size>
+         <width>40</width>
+         <height>20</height>
+        </size>
+       </property>
+      </spacer>
+     </item>
+    </layout>
+   </widget>
+  </widget>
   <action name="actionAddPresets">
    <property name="icon">
     <iconset resource="application.qrc">
@@ -551,12 +679,31 @@ p, li { white-space: pre-wrap; }
     <string>Ctrl+H</string>
    </property>
   </action>
+  <action name="actionTogglePlayerDock">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="checked">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>&amp;Player Controls</string>
+   </property>
+   <property name="toolTip">
+    <string>Shows or hides the player dock</string>
+   </property>
+  </action>
  </widget>
  <customwidgets>
   <customwidget>
    <class>QPlaylistTableView</class>
    <extends>QTableView</extends>
    <header>qplaylisttableview.hpp</header>
+  </customwidget>
+  <customwidget>
+   <class>QMarqueeLabel</class>
+   <extends>QLabel</extends>
+   <header>qmarqueelabel.hpp</header>
   </customwidget>
  </customwidgets>
  <resources>

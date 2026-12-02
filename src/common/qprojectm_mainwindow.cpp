@@ -177,7 +177,12 @@ void QProjectM_MainWindow::readConfig(const QString& configFile ) {
 	// projectM 4.x: Shuffle is now in playlist library
 	if (playlistModel && playlistModel->playlistHandle()) {
 		bool shuffleEnabled = projectm_playlist_get_shuffle(playlistModel->playlistHandle());
-		ui->shuffleEnabledCheckBox->setCheckState(shuffleEnabled ? Qt::Checked : Qt::Unchecked);
+		if (ui->shuffleEnabledCheckBox) {
+			ui->shuffleEnabledCheckBox->setCheckState(shuffleEnabled ? Qt::Checked : Qt::Unchecked);
+		}
+		if (ui->shufflePushButton) {
+			ui->shufflePushButton->setChecked(shuffleEnabled);
+		}
 	}
 
 	const qreal dpr = devicePixelRatio();
@@ -268,6 +273,14 @@ void QProjectM_MainWindow::updatePlaylistSelection ( bool hardCut )
 	else
 	    statusBar()->showMessage ( QString( "*** Soft cut to \"%1\" ***" ).arg(presetName), 5000);
 
+	if (ui->currentPresetLabel) {
+		QString displayName = presetName;
+		if (displayName.endsWith(".milk", Qt::CaseInsensitive)) {
+			displayName.chop(5);
+		}
+		ui->currentPresetLabel->setText(displayName.isEmpty() ? tr("No preset loaded") : displayName);
+	}
+
 	if (historyHash.contains(previousFilter) && historyHash[previousFilter] &&
 	    index < static_cast<uint32_t>(historyHash[previousFilter]->size())) {
 		*activePresetIndex = (*historyHash[previousFilter])[index];
@@ -294,6 +307,13 @@ void QProjectM_MainWindow::selectPlaylistItem ( int rowIndex)
 	// Defer to paintGL where the GL context is current (preset loading compiles shaders)
 	if (playlistModel && playlistModel->playlistHandle()) {
 		auto* playlist = playlistModel->playlistHandle();
+		char* fn = projectm_playlist_item(playlist, static_cast<uint32_t>(rowIndex));
+		if (fn) {
+			QString name = QFileInfo(QString::fromUtf8(fn)).fileName();
+			if (name.endsWith(".milk", Qt::CaseInsensitive)) name.chop(5);
+			if (ui->currentPresetLabel) ui->currentPresetLabel->setText(name);
+			projectm_playlist_free_string(fn);
+		}
 		playlistModel->setLoadingRow(rowIndex);
 		auto* model = playlistModel;
 		qprojectMWidget()->queueGLOperation([model, playlist, rowIndex]() {
@@ -341,6 +361,13 @@ void QProjectM_MainWindow::postProjectM_Initialize()
 		if (playlistModel && playlistModel->playlistHandle()) {
 			auto* playlist = playlistModel->playlistHandle();
 			if (projectm_playlist_size(playlist) > 0) {
+				char* fn = projectm_playlist_item(playlist, 0);
+				if (fn) {
+					QString name = QFileInfo(QString(fn)).fileName();
+					if (name.endsWith(".milk", Qt::CaseInsensitive)) name.chop(5);
+					if (ui->currentPresetLabel) ui->currentPresetLabel->setText(name);
+					projectm_playlist_free_string(fn);
+				}
 				playlistModel->setLoadingRow(0);
 				auto* model = playlistModel;
 				m_QProjectMWidget->queueGLOperation([model, playlist]() {
@@ -365,6 +392,15 @@ void QProjectM_MainWindow::postProjectM_Initialize()
 		  this, SLOT ( updatePlaylistSelection ( bool ) ) );
 	connect ( m_QProjectMWidget->qprojectM(), SIGNAL ( presetSwitchFailedSignal ( const QString &, const QString & ) ),
 		  this, SLOT ( handleFailedPresetSwitch( const QString &, const QString &) ) );
+
+	connect ( playlistModel, &QPlaylistModel::presetSwitched,
+		  this, [this](bool is_hard_cut, unsigned int) {
+			  updatePlaylistSelection(is_hard_cut);
+		  });
+	connect ( playlistModel, &QPlaylistModel::presetSwitchFailed,
+		  this, [this](const QString & filename, const QString & message) {
+			  handleFailedPresetSwitch(filename, message);
+		  });
 
 	// projectM 4.x: Rating signal removed
 
@@ -534,6 +570,68 @@ void QProjectM_MainWindow::setPlaylistDockVisible(bool visible) {
 	}
 }
 
+void QProjectM_MainWindow::setPlayerDockVisible(bool visible) {
+	ui->playerDockWidget->setVisible(visible);
+	if (ui->actionTogglePlayerDock && ui->actionTogglePlayerDock->isChecked() != visible) {
+		ui->actionTogglePlayerDock->setChecked(visible);
+	}
+	QSettings settings("projectM", "qprojectM");
+	settings.setValue("showPlayerDock", visible);
+}
+
+void QProjectM_MainWindow::playPreviousPreset() {
+	if (playlistModel && playlistModel->playlistHandle()) {
+		auto* playlist = playlistModel->playlistHandle();
+		uint32_t size = projectm_playlist_size(playlist);
+		if (size > 0) {
+			uint32_t currentPos = projectm_playlist_get_position(playlist);
+			uint32_t prevIndex = (currentPos + size - 1) % size;
+			char* fn = projectm_playlist_item(playlist, prevIndex);
+			if (fn) {
+				QString name = QFileInfo(QString::fromUtf8(fn)).fileName();
+				if (name.endsWith(".milk", Qt::CaseInsensitive)) name.chop(5);
+				if (ui->currentPresetLabel) ui->currentPresetLabel->setText(name);
+				projectm_playlist_free_string(fn);
+			}
+			playlistModel->setLoadingRow(static_cast<int>(prevIndex));
+		}
+		auto* model = playlistModel;
+		qprojectMWidget()->queueGLOperation([model, playlist]() {
+			projectm_playlist_play_previous(playlist, false);
+			QMetaObject::invokeMethod(model, "clearLoadingRow", Qt::QueuedConnection);
+		});
+	}
+}
+
+void QProjectM_MainWindow::playNextPreset() {
+	if (playlistModel && playlistModel->playlistHandle()) {
+		auto* playlist = playlistModel->playlistHandle();
+		uint32_t size = projectm_playlist_size(playlist);
+		if (size > 0) {
+			uint32_t nextIndex = (projectm_playlist_get_position(playlist) + 1) % size;
+			char* fn = projectm_playlist_item(playlist, nextIndex);
+			if (fn) {
+				QString name = QFileInfo(QString::fromUtf8(fn)).fileName();
+				if (name.endsWith(".milk", Qt::CaseInsensitive)) name.chop(5);
+				if (ui->currentPresetLabel) ui->currentPresetLabel->setText(name);
+				projectm_playlist_free_string(fn);
+			}
+			playlistModel->setLoadingRow(static_cast<int>(nextIndex));
+		}
+		auto* model = playlistModel;
+		qprojectMWidget()->queueGLOperation([model, playlist]() {
+			projectm_playlist_play_next(playlist, false);
+			QMetaObject::invokeMethod(model, "clearLoadingRow", Qt::QueuedConnection);
+		});
+	}
+}
+
+void QProjectM_MainWindow::toggleShuffle() {
+	if (ui->shufflePushButton) {
+		setShuffleEnabled(ui->shufflePushButton->isChecked() ? Qt::Checked : Qt::Unchecked);
+	}
+}
+
 void QProjectM_MainWindow::changePresetAttribute ( const QModelIndex & index )
 {
 	// projectM 4.x: Rating system removed
@@ -587,16 +685,15 @@ void QProjectM_MainWindow::keyReleaseEvent ( QKeyEvent * e )
 					return;
 			}
 
-			if ( ui->shuffleEnabledCheckBox->checkState() == Qt::Checked )
+			if ( ui->shufflePushButton )
 			{
-				ui->shuffleEnabledCheckBox->setCheckState ( Qt::Unchecked );
+				setShuffleEnabled(ui->shufflePushButton->isChecked() ? Qt::Unchecked : Qt::Checked);
 			}
-			else
+			else if ( ui->shuffleEnabledCheckBox )
 			{
-				ui->shuffleEnabledCheckBox->setCheckState ( Qt::Checked );
+				setShuffleEnabled(ui->shuffleEnabledCheckBox->checkState() == Qt::Checked ? Qt::Unchecked : Qt::Checked);
 			}
 
-			// the projectM widget handles the actual shuffle event
 			return;
 
 		case Qt::Key_F1:
@@ -673,50 +770,23 @@ void QProjectM_MainWindow::keyReleaseEvent ( QKeyEvent * e )
 			return;
 
 		case Qt::Key_N:
-			// Next preset - deferred to paintGL where GL context is current
 			if (!(e->modifiers() & Qt::ControlModifier)) {
 				if ( ui->presetSearchBarLineEdit->hasFocus() )
 					return;
 				if (ui->tableView->hasFocus())
 					return;
 			}
-			if (playlistModel && playlistModel->playlistHandle()) {
-				auto* playlist = playlistModel->playlistHandle();
-				uint32_t size = projectm_playlist_size(playlist);
-				if (size > 0) {
-					uint32_t nextIndex = (projectm_playlist_get_position(playlist) + 1) % size;
-					playlistModel->setLoadingRow(static_cast<int>(nextIndex));
-				}
-				auto* model = playlistModel;
-				qprojectMWidget()->queueGLOperation([model, playlist]() {
-					projectm_playlist_play_next(playlist, false);
-					QMetaObject::invokeMethod(model, "clearLoadingRow", Qt::QueuedConnection);
-				});
-			}
+			playNextPreset();
 			return;
 
 		case Qt::Key_P:
-			// Previous preset - deferred to paintGL where GL context is current
 			if (!(e->modifiers() & Qt::ControlModifier)) {
 				if ( ui->presetSearchBarLineEdit->hasFocus() )
 					return;
 				if (ui->tableView->hasFocus())
 					return;
 			}
-			if (playlistModel && playlistModel->playlistHandle()) {
-				auto* playlist = playlistModel->playlistHandle();
-				uint32_t size = projectm_playlist_size(playlist);
-				if (size > 0) {
-					uint32_t currentPos = projectm_playlist_get_position(playlist);
-					uint32_t prevIndex = (currentPos + size - 1) % size;
-					playlistModel->setLoadingRow(static_cast<int>(prevIndex));
-				}
-				auto* model = playlistModel;
-				qprojectMWidget()->queueGLOperation([model, playlist]() {
-					projectm_playlist_play_previous(playlist, false);
-					QMetaObject::invokeMethod(model, "clearLoadingRow", Qt::QueuedConnection);
-				});
-			}
+			playPreviousPreset();
 			return;
 
 		case Qt::Key_H:
@@ -1233,6 +1303,19 @@ void QProjectM_MainWindow::createActions()
 	connect (ui->actionToggleStatusBar, SIGNAL(triggered(bool)), this, SLOT(setStatusBarVisible(bool)));
 	connect (ui->actionTogglePlaylistDock, SIGNAL(triggered(bool)), this, SLOT(setPlaylistDockVisible(bool)));
 	connect (ui->presetPlayListDockWidget, SIGNAL(visibilityChanged(bool)), ui->actionTogglePlaylistDock, SLOT(setChecked(bool)));
+
+	connect (ui->actionTogglePlayerDock, SIGNAL(triggered(bool)), this, SLOT(setPlayerDockVisible(bool)));
+	connect (ui->playerDockWidget, &QDockWidget::visibilityChanged, this, [this](bool visible) {
+		if (ui->actionTogglePlayerDock && ui->actionTogglePlayerDock->isChecked() != visible) {
+			ui->actionTogglePlayerDock->setChecked(visible);
+		}
+		QSettings settings("projectM", "qprojectM");
+		settings.setValue("showPlayerDock", visible);
+	});
+
+	connect (ui->prevPresetPushButton, &QPushButton::clicked, this, &QProjectM_MainWindow::playPreviousPreset);
+	connect (ui->nextPresetPushButton, &QPushButton::clicked, this, &QProjectM_MainWindow::playNextPreset);
+	connect (ui->shufflePushButton, &QPushButton::clicked, this, &QProjectM_MainWindow::toggleShuffle);
 }
 
 
@@ -1244,6 +1327,13 @@ void QProjectM_MainWindow::presetHardCut() {
 	if (playlistModel && playlistModel->playlistHandle()) {
 		auto* playlist = playlistModel->playlistHandle();
 		uint32_t row = static_cast<uint32_t>(selectedPlaylistIndexes[0].row());
+		char* fn = projectm_playlist_item(playlist, row);
+		if (fn) {
+			QString name = QFileInfo(QString::fromUtf8(fn)).fileName();
+			if (name.endsWith(".milk", Qt::CaseInsensitive)) name.chop(5);
+			if (ui->currentPresetLabel) ui->currentPresetLabel->setText(name);
+			projectm_playlist_free_string(fn);
+		}
 		playlistModel->setLoadingRow(static_cast<int>(row));
 		auto* model = playlistModel;
 		qprojectMWidget()->queueGLOperation([model, playlist, row]() {
@@ -1262,6 +1352,13 @@ void QProjectM_MainWindow::presetSoftCut() {
 	if (playlistModel && playlistModel->playlistHandle()) {
 		auto* playlist = playlistModel->playlistHandle();
 		uint32_t row = static_cast<uint32_t>(selectedPlaylistIndexes[0].row());
+		char* fn = projectm_playlist_item(playlist, row);
+		if (fn) {
+			QString name = QFileInfo(QString::fromUtf8(fn)).fileName();
+			if (name.endsWith(".milk", Qt::CaseInsensitive)) name.chop(5);
+			if (ui->currentPresetLabel) ui->currentPresetLabel->setText(name);
+			projectm_playlist_free_string(fn);
+		}
 		playlistModel->setLoadingRow(static_cast<int>(row));
 		auto* model = playlistModel;
 		qprojectMWidget()->queueGLOperation([model, playlist, row]() {
@@ -1272,9 +1369,20 @@ void QProjectM_MainWindow::presetSoftCut() {
 }
 
 void QProjectM_MainWindow::setShuffleEnabled(int state) {
+	bool enabled = (state == Qt::Checked);
 	if (playlistModel && playlistModel->playlistHandle()) {
-		projectm_playlist_set_shuffle(playlistModel->playlistHandle(), state == Qt::Checked);
+		projectm_playlist_set_shuffle(playlistModel->playlistHandle(), enabled);
 	}
+	if (ui->shuffleEnabledCheckBox && (ui->shuffleEnabledCheckBox->checkState() == Qt::Checked) != enabled) {
+		QSignalBlocker blocker(ui->shuffleEnabledCheckBox);
+		ui->shuffleEnabledCheckBox->setCheckState(enabled ? Qt::Checked : Qt::Unchecked);
+	}
+	if (ui->shufflePushButton && ui->shufflePushButton->isChecked() != enabled) {
+		QSignalBlocker blocker(ui->shufflePushButton);
+		ui->shufflePushButton->setChecked(enabled);
+	}
+	QSettings settings("projectM", "qprojectM");
+	settings.setValue("playlistShuffle", enabled);
 }
 
 
@@ -1338,10 +1446,12 @@ void QProjectM_MainWindow::readSettings()
 	bool showMenuBar = settings.value("showMenuBar", true).toBool();
 	bool showStatusBar = settings.value("showStatusBar", true).toBool();
 	bool showPlaylist = settings.value("showPlaylistDock", false).toBool();
+	bool showPlayer = settings.value("showPlayerDock", true).toBool();
 
 	setMenuBarVisible(showMenuBar);
 	setStatusBarVisible(showStatusBar);
 	setPlaylistDockVisible(showPlaylist);
+	setPlayerDockVisible(showPlayer);
 }
 
 void QProjectM_MainWindow::writeSettings()
@@ -1368,6 +1478,7 @@ void QProjectM_MainWindow::writeSettings()
 	settings.setValue("showMenuBar", menuBar()->isVisible());
 	settings.setValue("showStatusBar", statusBar()->isVisible());
 	settings.setValue("showPlaylistDock", ui->presetPlayListDockWidget->isVisible());
+	settings.setValue("showPlayerDock", ui->playerDockWidget->isVisible());
 }
 
 void QProjectM_MainWindow::loadFile ( const QString &fileName, int rating, int breed, const Nullable<int> & row)
