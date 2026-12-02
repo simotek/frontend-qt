@@ -157,6 +157,7 @@ void setShuffleEnabled(int state);
       void playPreviousPreset();
       void playNextPreset();
       void toggleShuffle();
+      void togglePause();
 
 	
       private:

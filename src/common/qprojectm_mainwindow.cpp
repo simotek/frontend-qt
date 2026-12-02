@@ -185,6 +185,14 @@ void QProjectM_MainWindow::readConfig(const QString& configFile ) {
 		}
 	}
 
+	bool isLocked = projectm_get_preset_locked(qprojectM()->instance());
+	if (ui->pausePushButton) {
+		ui->pausePushButton->setChecked(isLocked);
+	}
+	if (ui->lockPresetCheckBox) {
+		ui->lockPresetCheckBox->setCheckState(isLocked ? Qt::Checked : Qt::Unchecked);
+	}
+
 	const qreal dpr = devicePixelRatio();
 	int logicalW = (dpr > 0.0) ? std::max(1, qRound(static_cast<qreal>(windowWidth) / dpr)) : static_cast<int>(windowWidth);
 	int logicalH = (dpr > 0.0) ? std::max(1, qRound(static_cast<qreal>(windowHeight) / dpr)) : static_cast<int>(windowHeight);
@@ -410,6 +418,16 @@ void QProjectM_MainWindow::postProjectM_Initialize()
 	disconnect (m_QProjectMWidget);
 	connect ( m_QProjectMWidget, SIGNAL ( presetLockChanged ( bool ) ),
 		  playlistModel, SLOT ( updateItemHighlights() ) );
+	connect ( m_QProjectMWidget, &QProjectMWidget::presetLockChanged, this, [this](bool isLocked) {
+		if (ui->pausePushButton && ui->pausePushButton->isChecked() != isLocked) {
+			QSignalBlocker blocker(ui->pausePushButton);
+			ui->pausePushButton->setChecked(isLocked);
+		}
+		if (ui->lockPresetCheckBox && (ui->lockPresetCheckBox->checkState() == Qt::Checked) != isLocked) {
+			QSignalBlocker blocker(ui->lockPresetCheckBox);
+			ui->lockPresetCheckBox->setCheckState(isLocked ? Qt::Checked : Qt::Unchecked);
+		}
+	});
 
 	disconnect(ui->presetSearchBarLineEdit);
 	connect ( ui->presetSearchBarLineEdit, SIGNAL ( textChanged ( const QString& ) ),
@@ -632,6 +650,11 @@ void QProjectM_MainWindow::toggleShuffle() {
 	}
 }
 
+void QProjectM_MainWindow::togglePause() {
+	bool currentlyLocked = projectm_get_preset_locked(qprojectM()->instance());
+	m_QProjectMWidget->setPresetLock(!currentlyLocked ? 1 : 0);
+}
+
 void QProjectM_MainWindow::changePresetAttribute ( const QModelIndex & index )
 {
 	// projectM 4.x: Rating system removed
@@ -653,6 +676,8 @@ void QProjectM_MainWindow::keyReleaseEvent ( QKeyEvent * e )
 			} else
 				e->ignore();
 			return;
+		case Qt::Key_Space:
+		case Qt::Key_ScrollLock:
 		case Qt::Key_L:
 
 			if (!(e->modifiers() & Qt::ControlModifier)) {
@@ -663,18 +688,7 @@ void QProjectM_MainWindow::keyReleaseEvent ( QKeyEvent * e )
 					return;
 			}
 
-			if ( ui->lockPresetCheckBox->checkState() == Qt::Checked )
-			{
-				ui->lockPresetCheckBox->setCheckState ( Qt::Unchecked );
-			}
-			else
-			{
-				ui->lockPresetCheckBox->setCheckState ( Qt::Checked );
-			}
-
-			// the projectM widget handles the actual lock
-			//e->ignore();
-			//m_QProjectMWidget->keyReleaseEvent(e);
+			togglePause();
 			return;
 		case Qt::Key_Y:
 			if (!(e->modifiers() & Qt::ControlModifier)) {
@@ -1314,6 +1328,7 @@ void QProjectM_MainWindow::createActions()
 	});
 
 	connect (ui->prevPresetPushButton, &QPushButton::clicked, this, &QProjectM_MainWindow::playPreviousPreset);
+	connect (ui->pausePushButton, &QPushButton::clicked, this, &QProjectM_MainWindow::togglePause);
 	connect (ui->nextPresetPushButton, &QPushButton::clicked, this, &QProjectM_MainWindow::playNextPreset);
 	connect (ui->shufflePushButton, &QPushButton::clicked, this, &QProjectM_MainWindow::toggleShuffle);
 }

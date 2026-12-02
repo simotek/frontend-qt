@@ -476,6 +476,24 @@ p, li { white-space: pre-wrap; }
       </widget>
      </item>
      <item>
+      <widget class="QPushButton" name="pausePushButton">
+       <property name="checkable">
+        <bool>true</bool>
+       </property>
+       <property name="toolTip">
+        <string>Pause automatic preset switching (Space or L)</string>
+       </property>
+       <property name="text">
+        <string/>
+       </property>
+       <property name="icon">
+        <iconset resource="application.qrc">
+         <normaloff>:/images/icons/hi16-action-projectm_pause.png</normaloff>
+         <normalon>:/images/icons/hi16-action-projectm_play.png</normalon>:/images/icons/hi16-action-projectm_pause.png</iconset>
+       </property>
+      </widget>
+     </item>
+     <item>
       <widget class="QPushButton" name="nextPresetPushButton">
        <property name="toolTip">
         <string>Next Preset (N)</string>
