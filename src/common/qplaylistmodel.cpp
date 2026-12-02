@@ -173,6 +173,19 @@ void QPlaylistModel::insertRow(int index, const QString & presetURL)
     endInsertRows();
 }
 
+void QPlaylistModel::setPlaylistItems(const QStringList & presetURLs)
+{
+    if (!m_playlist)
+        return;
+
+    beginResetModel();
+    projectm_playlist_clear(m_playlist);
+    for (const auto & url : presetURLs) {
+        projectm_playlist_add_preset(m_playlist, url.toLocal8Bit().data(), true);
+    }
+    endResetModel();
+}
+
 bool QPlaylistModel::removeRow(int index, const QModelIndex & parent)
 {
     Q_UNUSED(parent);

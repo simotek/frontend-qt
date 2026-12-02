@@ -1394,28 +1394,21 @@ void QProjectM_MainWindow::updateFilteredPlaylist ( const QString & text )
 	} else {
 	}
 
-	playlistModel->clearItems();
-
+	QStringList urls;
+	int targetRow = -1;
 	bool presetExistsWithinFilter = false;
+
 	if ( historyHash.contains ( filter ) )
 	{
 		const PlaylistItemVector & playlistItems = *historyHash.value ( filter );
+		urls.reserve(playlistItems.size());
 		for ( PlaylistItemVector::const_iterator pos = playlistItems.begin(); pos != playlistItems.end();++pos )
 		{
 			const PlaylistItemMetaData & data = playlistItemMetaDataHash[*pos];
-
-			// projectM 4.x: appendRow now takes only URL
-			playlistModel->appendRow ( data.url );
+			urls.append ( data.url );
 
 			if (activePresetId.hasValue() && data.id == activePresetId.value()) {
-				// projectM 4.x: Use playlist API to set position (deferred to paintGL)
-				if (playlistModel->playlistHandle()) {
-					auto* pl = playlistModel->playlistHandle();
-					uint32_t targetPos = playlistModel->rowCount() - 1;
-					qprojectMWidget()->queueGLOperation([pl, targetPos]() {
-						projectm_playlist_set_position(pl, targetPos, false);
-					});
-				}
+				targetRow = urls.size() - 1;
 				presetExistsWithinFilter = true;
 			}
 		}
@@ -1423,26 +1416,18 @@ void QProjectM_MainWindow::updateFilteredPlaylist ( const QString & text )
 	else
 	{
 		const PlaylistItemVector & playlistItems = *historyHash.value ( QString() );
+		urls.reserve(playlistItems.size());
 
 		PlaylistItemVector * playlistItems2 = new PlaylistItemVector();
 		for ( PlaylistItemVector::const_iterator pos = playlistItems.begin(); pos != playlistItems.end();++pos )
 		{
-
 			const PlaylistItemMetaData & data = playlistItemMetaDataHash[*pos];
 
 			if ( ( data.name ).contains ( filter, Qt::CaseInsensitive ) )
 			{
-				// projectM 4.x: appendRow now takes only URL
-				playlistModel->appendRow ( data.url );
+				urls.append ( data.url );
 				if (activePresetId.hasValue() && data.id == activePresetId.value()) {
-					// projectM 4.x: Use playlist API to set position (deferred to paintGL)
-					if (playlistModel->playlistHandle()) {
-						auto* pl = playlistModel->playlistHandle();
-						uint32_t targetPos = playlistModel->rowCount() - 1;
-						qprojectMWidget()->queueGLOperation([pl, targetPos]() {
-							projectm_playlist_set_position(pl, targetPos, false);
-						});
-					}
+					targetRow = urls.size() - 1;
 					presetExistsWithinFilter = true;
 				}
 
@@ -1450,6 +1435,16 @@ void QProjectM_MainWindow::updateFilteredPlaylist ( const QString & text )
 			}
 		}
 		historyHash.insert ( filter, playlistItems2 );
+	}
+
+	playlistModel->setPlaylistItems(urls);
+
+	if (targetRow >= 0 && playlistModel->playlistHandle()) {
+		auto* pl = playlistModel->playlistHandle();
+		uint32_t targetPos = static_cast<uint32_t>(targetRow);
+		qprojectMWidget()->queueGLOperation([pl, targetPos]() {
+			projectm_playlist_set_position(pl, targetPos, false);
+		});
 	}
 
 	previousFilter = filter;

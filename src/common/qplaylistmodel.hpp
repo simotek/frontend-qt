@@ -48,6 +48,7 @@ bool setData(const QModelIndex & index, const QVariant & value, int role=Qt::Edi
 // projectM 4.x: Simplified - no ratings
 void appendRow (const QString & presetURL);
 void insertRow (int index, const QString & presetURL);
+void setPlaylistItems (const QStringList & presetURLs);
 
 bool removeRow (int index, const QModelIndex & parent = QModelIndex());
 bool removeRows ( int row, int count, const QModelIndex & parent = QModelIndex());
