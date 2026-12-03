@@ -111,9 +111,8 @@ class QProjectM_MainWindow:public QMainWindow
 
 	public slots:
 protected:
-
-
-            void closeEvent(QCloseEvent *event);
+            void closeEvent(QCloseEvent *event) override;
+            void resizeEvent(QResizeEvent *event) override;
 
 private slots:
 void dockLocationChanged(Qt::DockWidgetArea area);
@@ -211,6 +210,7 @@ void setShuffleEnabled(int state);
       void createMenus();
       void createToolBars();
       void createStatusBar();
+      void updatePlayerLabelWidth();
       void readSettings();
       void writeSettings();
       void loadFile(const QString &fileName, int rating , int breed, const Nullable<int> & row);

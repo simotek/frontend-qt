@@ -126,6 +126,9 @@ m_QPlaylistFileDialog( new QPlaylistFileDialog ( this ))
 
 	readPlaylistSettings();
 
+	ui->playerDockWidget->installEventFilter(this);
+	updatePlayerLabelWidth();
+
 	connect ( ui->tableView, SIGNAL ( activated ( const QModelIndex & ) ),
 		  this, SLOT ( selectPlaylistItem ( const QModelIndex & ) ) );
 	connect ( ui->tableView, SIGNAL ( clicked ( const QModelIndex & ) ),
@@ -1845,9 +1848,33 @@ void QProjectM_MainWindow::handleFailedPresetSwitch(const QString & filename, co
 
 }
 
+void QProjectM_MainWindow::resizeEvent(QResizeEvent *event) {
+	QMainWindow::resizeEvent(event);
+	updatePlayerLabelWidth();
+}
+
+void QProjectM_MainWindow::updatePlayerLabelWidth() {
+	if (!ui || !ui->playerDockWidget || !ui->currentPresetLabel)
+		return;
+
+	int dockWidth = ui->playerDockWidget->width();
+	int labelWidth = 320;
+
+	if (dockWidth >= 600) {
+		labelWidth = dockWidth / 2;
+	} else {
+		labelWidth = std::min(320, std::max(100, dockWidth - 180));
+	}
+
+	ui->currentPresetLabel->setFixedWidth(labelWidth);
+}
+
 bool QProjectM_MainWindow::eventFilter(QObject *obj, QEvent *event)
 {
-    Q_UNUSED(obj);
+	if (ui && obj == ui->playerDockWidget && event->type() == QEvent::Resize) {
+		updatePlayerLabelWidth();
+		return false;
+	}
 
 	if (event->type() == QEvent::MouseButtonDblClick && ((QMouseEvent*)event)->button() == Qt::LeftButton) {
 		this->setWindowState ( this->windowState() ^ Qt::WindowFullScreen );
