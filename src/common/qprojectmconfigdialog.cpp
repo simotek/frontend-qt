@@ -142,6 +142,8 @@ void QProjectMConfigDialog::saveConfig() {
 		config.add("Easter Egg", _ui.easterEggParameterSpinBox->value());
 		config.add("Shuffle Enabled", _ui.shuffleOnStartupCheckBox->checkState() == Qt::Checked);
 		config.add("Soft Cut Ratings Enabled", _ui.softCutRatingsEnabledCheckBox->checkState() == Qt::Checked);
+		config.add("Title Font", _ui.titleFontPathLineEdit->text().toStdString());
+		config.add("Menu Font", _ui.menuFontPathLineEdit->text().toStdString());
 
 		// Write config to file
 		std::ofstream ofs(_configFile.toStdString().c_str());
@@ -191,6 +193,8 @@ void QProjectMConfigDialog::loadConfig() {
 		_ui.presetDurationSpinBox->setValue(config.read("Preset Duration", 30));
 		_ui.easterEggParameterSpinBox->setValue(config.read("Easter Egg", 0.0));
 		_ui.softCutRatingsEnabledCheckBox->setCheckState(config.read("Soft Cut Ratings Enabled", false) ? Qt::Checked : Qt::Unchecked);
+		_ui.titleFontPathLineEdit->setText(QString::fromStdString(config.read<std::string>("Title Font", "")));
+		_ui.menuFontPathLineEdit->setText(QString::fromStdString(config.read<std::string>("Menu Font", "")));
 	} catch (ConfigFile::file_not_found&) {
 		qWarning() << "Could not read config file:" << _configFile << ", using defaults";
 		// Set default values

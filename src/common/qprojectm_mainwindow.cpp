@@ -546,6 +546,9 @@ void QProjectM_MainWindow::readPlaylistSettings() {
 
 	const QSize playlistWindowSize = settings.value("playlistWindowSize", QSize(300,800)).toSize();
 
+	int dockArea = settings.value("playlistDockLocation", static_cast<int>(Qt::LeftDockWidgetArea)).toInt();
+	addDockWidget(static_cast<Qt::DockWidgetArea>(dockArea), ui->presetPlayListDockWidget);
+
 	if (!playlistDocked) {
 		ui->presetPlayListDockWidget->setFloating(true);
 		ui->presetPlayListDockWidget->move(playlistPos);
@@ -1593,19 +1596,25 @@ void QProjectM_MainWindow::createStatusBar()
 
 void QProjectM_MainWindow::readSettings()
 {
-
 	// The settings exclusively due to qprojectM
 	QSettings settings ( "projectM", "qprojectM" );
-	QPoint pos = settings.value ( "pos", QPoint ( 200, 200 ) ).toPoint();
-	//QSize size = settings.value ( "size", QSize ( 1024, 768 ) ).toSize();
+
+	if (settings.contains("geometry")) {
+		restoreGeometry(settings.value("geometry").toByteArray());
+	} else {
+		QPoint pos = settings.value ( "pos", QPoint ( 200, 200 ) ).toPoint();
+		QSize size = settings.value ( "size", QSize ( 1024, 768 ) ).toSize();
+		move ( pos );
+		resize ( size );
+	}
+
+	if (settings.contains("windowState")) {
+		restoreState(settings.value("windowState").toByteArray());
+	}
 
 	// Load up where the playlist file dialog last was visited last time
 	m_QPlaylistFileDialog->setDirectory
 	( settings.value ( "playlistPath", m_QPlaylistFileDialog->directory().absolutePath() ).toString() );
-
-
-	//resize ( size().width(), size().height() );
-	move ( pos );
 
 	bool showMenuBar = settings.value("showMenuBar", true).toBool();
 	bool showStatusBar = settings.value("showStatusBar", true).toBool();
@@ -1624,7 +1633,9 @@ void QProjectM_MainWindow::writeSettings()
 {
 	QSettings settings ( "projectM", "qprojectM" );
 	settings.setValue ( "pos", pos() );
-	//settings.setValue ( "size", size() );
+	settings.setValue ( "size", size() );
+	settings.setValue ( "geometry", saveGeometry() );
+	settings.setValue ( "windowState", saveState() );
 	settings.setValue ( "playlistPath", m_QPlaylistFileDialog->directory().absolutePath() );
 
 	if (m_currentPlaylistUrl != QString())
@@ -1637,7 +1648,7 @@ void QProjectM_MainWindow::writeSettings()
 	settings.setValue("playlistPos", playlistPos);
 	settings.setValue("playlistWindowSize", ui->presetPlayListDockWidget->size());
 
-	settings.setValue("playlistDockLocation", dockWidgetArea);
+	settings.setValue("playlistDockLocation", static_cast<int>(this->QMainWindow::dockWidgetArea(ui->presetPlayListDockWidget)));
 
 	settings.setValue("showPresetOverlay", m_QProjectMWidget->overlayEnabled());
 
