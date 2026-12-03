@@ -54,6 +54,7 @@
     <addaction name="actionToggleStatusBar"/>
     <addaction name="actionTogglePlaylistDock"/>
     <addaction name="actionTogglePlayerDock"/>
+    <addaction name="actionToggleEditorDock"/>
    </widget>
    <widget class="QMenu" name="menuSettings">
     <property name="title">
@@ -541,6 +542,114 @@ p, li { white-space: pre-wrap; }
     </layout>
    </widget>
   </widget>
+  <widget class="QDockWidget" name="editorDockWidget">
+   <property name="sizePolicy">
+    <sizepolicy hsizetype="Preferred" vsizetype="Expanding">
+     <horstretch>0</horstretch>
+     <verstretch>0</verstretch>
+    </sizepolicy>
+   </property>
+   <property name="features">
+    <set>QDockWidget::DockWidgetFloatable|QDockWidget::DockWidgetMovable|QDockWidget::DockWidgetClosable</set>
+   </property>
+   <property name="windowTitle">
+    <string>Preset Editor</string>
+   </property>
+   <attribute name="dockWidgetArea">
+    <number>2</number>
+   </attribute>
+   <widget class="QWidget" name="editorDockWidgetContents">
+    <layout class="QVBoxLayout" name="editorLayout">
+     <property name="leftMargin">
+      <number>4</number>
+     </property>
+     <property name="topMargin">
+      <number>4</number>
+     </property>
+     <property name="rightMargin">
+      <number>4</number>
+     </property>
+     <property name="bottomMargin">
+      <number>4</number>
+     </property>
+     <item>
+      <layout class="QHBoxLayout" name="editorButtonsLayout">
+       <item>
+        <widget class="QPushButton" name="applyToViewerPushButton">
+         <property name="toolTip">
+          <string>Load changes into main viewer (Ctrl+Return)</string>
+         </property>
+         <property name="text">
+          <string>Apply</string>
+         </property>
+         <property name="icon">
+          <iconset resource="application.qrc">
+           <normaloff>:/images/icons/hi16-action-projectm_play.png</normaloff>:/images/icons/hi16-action-projectm_play.png</iconset>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="savePresetPushButton">
+         <property name="toolTip">
+          <string>Save changes to file (Ctrl+S)</string>
+         </property>
+         <property name="text">
+          <string>Save</string>
+         </property>
+         <property name="icon">
+          <iconset resource="application.qrc">
+           <normaloff>:/images/icons/hi16-action-projectm_save.png</normaloff>:/images/icons/hi16-action-projectm_save.png</iconset>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="saveAsPresetPushButton">
+         <property name="toolTip">
+          <string>Save preset as a new file</string>
+         </property>
+         <property name="text">
+          <string>Save As...</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="revertPresetPushButton">
+         <property name="toolTip">
+          <string>Revert changes from file</string>
+         </property>
+         <property name="text">
+          <string>Revert</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <spacer name="editorButtonsSpacer">
+         <property name="orientation">
+          <enum>Qt::Horizontal</enum>
+         </property>
+         <property name="sizeHint" stdset="0">
+          <size>
+           <width>40</width>
+           <height>20</height>
+          </size>
+         </property>
+        </spacer>
+       </item>
+      </layout>
+     </item>
+     <item>
+      <widget class="QPresetTextEdit" name="editorTextEdit">
+       <property name="sizePolicy">
+        <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+         <horstretch>1</horstretch>
+         <verstretch>1</verstretch>
+        </sizepolicy>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </widget>
+  </widget>
   <action name="actionAddPresets">
    <property name="icon">
     <iconset resource="application.qrc">
@@ -711,6 +820,23 @@ p, li { white-space: pre-wrap; }
     <string>Shows or hides the player dock</string>
    </property>
   </action>
+  <action name="actionToggleEditorDock">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="checked">
+    <bool>false</bool>
+   </property>
+   <property name="text">
+    <string>&amp;Preset Editor</string>
+   </property>
+   <property name="toolTip">
+    <string>Shows or hides the preset editor dock</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+E</string>
+   </property>
+  </action>
  </widget>
  <customwidgets>
   <customwidget>
@@ -722,6 +848,11 @@ p, li { white-space: pre-wrap; }
    <class>QMarqueeLabel</class>
    <extends>QLabel</extends>
    <header>qmarqueelabel.hpp</header>
+  </customwidget>
+  <customwidget>
+   <class>QPresetTextEdit</class>
+   <extends>QPlainTextEdit</extends>
+   <header>qpresettextedit.hpp</header>
   </customwidget>
  </customwidgets>
  <resources>

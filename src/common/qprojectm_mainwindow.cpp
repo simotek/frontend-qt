@@ -316,12 +316,22 @@ void QProjectM_MainWindow::selectPlaylistItem ( int rowIndex)
 	if (playlistModel && playlistModel->playlistHandle()) {
 		auto* playlist = playlistModel->playlistHandle();
 		char* fn = projectm_playlist_item(playlist, static_cast<uint32_t>(rowIndex));
+		QString path;
 		if (fn) {
-			QString name = QFileInfo(QString::fromUtf8(fn)).fileName();
+			path = QString::fromUtf8(fn);
+			QString name = QFileInfo(path).fileName();
 			if (name.endsWith(".milk", Qt::CaseInsensitive)) name.chop(5);
 			if (ui->currentPresetLabel) ui->currentPresetLabel->setText(name);
 			projectm_playlist_free_string(fn);
 		}
+
+		if (ui->editorDockWidget && ui->editorDockWidget->isVisible() && !path.isEmpty()) {
+			if (!openPresetInEditor(path, rowIndex)) {
+				return;
+			}
+			m_QProjectMWidget->setPresetLock(1);
+		}
+
 		playlistModel->setLoadingRow(rowIndex);
 		auto* model = playlistModel;
 		qprojectMWidget()->queueGLOperation([model, playlist, rowIndex]() {
@@ -595,6 +605,108 @@ void QProjectM_MainWindow::setPlayerDockVisible(bool visible) {
 	}
 	QSettings settings("projectM", "qprojectM");
 	settings.setValue("showPlayerDock", visible);
+}
+
+void QProjectM_MainWindow::setEditorDockVisible(bool visible) {
+	if (!visible && !warnIfEditorModified()) {
+		if (ui->actionToggleEditorDock) {
+			ui->actionToggleEditorDock->setChecked(true);
+		}
+		return;
+	}
+	ui->editorDockWidget->setVisible(visible);
+	if (ui->actionToggleEditorDock && ui->actionToggleEditorDock->isChecked() != visible) {
+		ui->actionToggleEditorDock->setChecked(visible);
+	}
+	QSettings settings("projectM", "qprojectM");
+	settings.setValue("showEditorDock", visible);
+}
+
+bool QProjectM_MainWindow::warnIfEditorModified() {
+	if (!ui->editorTextEdit || !ui->editorTextEdit->document()->isModified()) {
+		return true;
+	}
+	QMessageBox::StandardButton ret = QMessageBox::warning(
+		this,
+		tr("Unsaved Preset Changes"),
+		tr("The preset in the editor has unsaved changes.\nDo you want to save them before proceeding?"),
+		QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel,
+		QMessageBox::Save
+	);
+	if (ret == QMessageBox::Save) {
+		return saveEditorPreset();
+	} else if (ret == QMessageBox::Discard) {
+		ui->editorTextEdit->document()->setModified(false);
+		ui->editorDockWidget->setWindowModified(false);
+		return true;
+	} else {
+		return false;
+	}
+}
+
+bool QProjectM_MainWindow::openPresetInEditor(const QString& url, int rowIndex) {
+	if (!warnIfEditorModified()) {
+		return false;
+	}
+	m_editorPresetUrl = url;
+	m_editorPresetIndex = rowIndex;
+	bool ok = ui->editorTextEdit->loadPresetText(url);
+	QString filename = QFileInfo(url).fileName();
+	ui->editorDockWidget->setWindowTitle(QString("Preset Editor - %1[*]").arg(filename));
+	ui->editorDockWidget->setWindowModified(false);
+	return ok;
+}
+
+void QProjectM_MainWindow::applyEditorPresetToViewer() {
+	if (!ui->editorTextEdit)
+		return;
+	QString text = ui->editorTextEdit->toPlainText();
+	QByteArray data = text.toUtf8();
+	auto* pm = qprojectM()->instance();
+	qprojectMWidget()->queueGLOperation([pm, data]() {
+		projectm_load_preset_data(pm, data.constData(), false);
+	});
+	statusBar()->showMessage(tr("Loaded editor preset into viewer"), 3000);
+}
+
+bool QProjectM_MainWindow::saveEditorPreset() {
+	if (m_editorPresetUrl.isEmpty()) {
+		return saveAsEditorPreset();
+	}
+	bool ok = ui->editorTextEdit->savePresetText(m_editorPresetUrl);
+	if (ok) {
+		ui->editorDockWidget->setWindowModified(false);
+		statusBar()->showMessage(tr("Saved %1").arg(m_editorPresetUrl), 3000);
+	}
+	return ok;
+}
+
+bool QProjectM_MainWindow::saveAsEditorPreset() {
+	QString dir = m_editorPresetUrl.isEmpty() ? QString() : QFileInfo(m_editorPresetUrl).absolutePath();
+	QString filter = tr("Milkdrop Presets (*.milk);;All Files (*)");
+	QString filename = QFileDialog::getSaveFileName(this, tr("Save Preset As"), dir, filter);
+	if (filename.isEmpty()) {
+		return false;
+	}
+	if (!filename.endsWith(".milk", Qt::CaseInsensitive)) {
+		filename += ".milk";
+	}
+	m_editorPresetUrl = filename;
+	bool ok = ui->editorTextEdit->savePresetText(m_editorPresetUrl);
+	if (ok) {
+		QString baseName = QFileInfo(m_editorPresetUrl).fileName();
+		ui->editorDockWidget->setWindowTitle(QString("Preset Editor - %1[*]").arg(baseName));
+		ui->editorDockWidget->setWindowModified(false);
+		statusBar()->showMessage(tr("Saved as %1").arg(m_editorPresetUrl), 3000);
+	}
+	return ok;
+}
+
+void QProjectM_MainWindow::revertEditorPreset() {
+	if (!m_editorPresetUrl.isEmpty()) {
+		ui->editorTextEdit->loadPresetText(m_editorPresetUrl);
+		ui->editorDockWidget->setWindowModified(false);
+	}
 }
 
 void QProjectM_MainWindow::playPreviousPreset() {
@@ -887,6 +999,11 @@ bool QProjectM_MainWindow::warnIfPlaylistModified() {
 void QProjectM_MainWindow::closeEvent ( QCloseEvent *event )
 {
 	if (!warnIfPlaylistModified()) {
+		event->ignore();
+		return;
+	}
+
+	if (!warnIfEditorModified()) {
 		event->ignore();
 		return;
 	}
@@ -1327,6 +1444,26 @@ void QProjectM_MainWindow::createActions()
 		settings.setValue("showPlayerDock", visible);
 	});
 
+	connect (ui->actionToggleEditorDock, SIGNAL(triggered(bool)), this, SLOT(setEditorDockVisible(bool)));
+	connect (ui->editorDockWidget, &QDockWidget::visibilityChanged, this, [this](bool visible) {
+		if (ui->actionToggleEditorDock && ui->actionToggleEditorDock->isChecked() != visible) {
+			ui->actionToggleEditorDock->setChecked(visible);
+		}
+		QSettings settings("projectM", "qprojectM");
+		settings.setValue("showEditorDock", visible);
+	});
+
+	connect (ui->applyToViewerPushButton, &QPushButton::clicked, this, &QProjectM_MainWindow::applyEditorPresetToViewer);
+	connect (ui->savePresetPushButton, &QPushButton::clicked, this, [this]() { saveEditorPreset(); });
+	connect (ui->saveAsPresetPushButton, &QPushButton::clicked, this, &QProjectM_MainWindow::saveAsEditorPreset);
+	connect (ui->revertPresetPushButton, &QPushButton::clicked, this, &QProjectM_MainWindow::revertEditorPreset);
+
+	connect (ui->editorTextEdit, &QPresetTextEdit::applyRequested, this, &QProjectM_MainWindow::applyEditorPresetToViewer);
+	connect (ui->editorTextEdit, &QPresetTextEdit::saveRequested, this, [this]() { saveEditorPreset(); });
+	connect (ui->editorTextEdit, &QPlainTextEdit::modificationChanged, this, [this](bool modified) {
+		ui->editorDockWidget->setWindowModified(modified);
+	});
+
 	connect (ui->prevPresetPushButton, &QPushButton::clicked, this, &QProjectM_MainWindow::playPreviousPreset);
 	connect (ui->pausePushButton, &QPushButton::clicked, this, &QProjectM_MainWindow::togglePause);
 	connect (ui->nextPresetPushButton, &QPushButton::clicked, this, &QProjectM_MainWindow::playNextPreset);
@@ -1406,7 +1543,19 @@ void QProjectM_MainWindow::openPresetEditorDialogForSelectedPreset() {
 	if (selectedPlaylistIndexes.empty())
 		return;
 
-	openPresetEditorDialog(selectedPlaylistIndexes[0].row());
+	int row = selectedPlaylistIndexes[0].row();
+	if (playlistModel && playlistModel->playlistHandle()) {
+		char* fn = projectm_playlist_item(playlistModel->playlistHandle(), static_cast<uint32_t>(row));
+		if (fn) {
+			QString path = QString::fromUtf8(fn);
+			projectm_playlist_free_string(fn);
+			setEditorDockVisible(true);
+			openPresetInEditor(path, row);
+			m_QProjectMWidget->setPresetLock(1);
+			return;
+		}
+	}
+	openPresetEditorDialog(row);
 }
 
 void QProjectM_MainWindow::registerSettingsAction(QAction * action) {
@@ -1462,11 +1611,13 @@ void QProjectM_MainWindow::readSettings()
 	bool showStatusBar = settings.value("showStatusBar", true).toBool();
 	bool showPlaylist = settings.value("showPlaylistDock", false).toBool();
 	bool showPlayer = settings.value("showPlayerDock", true).toBool();
+	bool showEditor = settings.value("showEditorDock", false).toBool();
 
 	setMenuBarVisible(showMenuBar);
 	setStatusBarVisible(showStatusBar);
 	setPlaylistDockVisible(showPlaylist);
 	setPlayerDockVisible(showPlayer);
+	setEditorDockVisible(showEditor);
 }
 
 void QProjectM_MainWindow::writeSettings()
@@ -1494,6 +1645,7 @@ void QProjectM_MainWindow::writeSettings()
 	settings.setValue("showStatusBar", statusBar()->isVisible());
 	settings.setValue("showPlaylistDock", ui->presetPlayListDockWidget->isVisible());
 	settings.setValue("showPlayerDock", ui->playerDockWidget->isVisible());
+	settings.setValue("showEditorDock", ui->editorDockWidget->isVisible());
 }
 
 void QProjectM_MainWindow::loadFile ( const QString &fileName, int rating, int breed, const Nullable<int> & row)

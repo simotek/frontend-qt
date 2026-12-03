@@ -21,29 +21,27 @@
 
 #ifndef QPRESET_EDITOR_HPP
 #define QPRESET_EDITOR_HPP
-#include <QTextEdit>
+
+#include <QPlainTextEdit>
 #include <QtDebug>
 
-class QPresetTextEdit: public QTextEdit
- {
-     Q_OBJECT        // must include this if you use Qt signals/slots
+class QPresetTextEdit: public QPlainTextEdit
+{
+    Q_OBJECT
 
- public:
-    inline QPresetTextEdit(QWidget * parent = 0): QTextEdit(parent) {}
+public:
+    explicit QPresetTextEdit(QWidget * parent = nullptr);
 
-    bool loadPresetText(QString url);
+    bool loadPresetText(const QString& url);
+    bool savePresetText(const QString& url);
 
-    void keyReleaseEvent(QKeyEvent * e);
+signals:
+    void applyRequested();
+    void saveRequested();
 
-	 signals:
-		 void applyRequested();
-
- public slots:
-	 
-	private:
-	
+protected:
+    void keyPressEvent(QKeyEvent * e) override;
+    void keyReleaseEvent(QKeyEvent * e) override;
 };
-
-
 
 #endif

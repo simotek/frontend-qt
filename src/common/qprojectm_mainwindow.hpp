@@ -154,10 +154,17 @@ void setShuffleEnabled(int state);
       void setStatusBarVisible(bool visible);
       void setPlaylistDockVisible(bool visible);
       void setPlayerDockVisible(bool visible);
+      void setEditorDockVisible(bool visible);
       void playPreviousPreset();
       void playNextPreset();
       void toggleShuffle();
       void togglePause();
+      bool warnIfEditorModified();
+      bool openPresetInEditor(const QString& url, int rowIndex = -1);
+      void applyEditorPresetToViewer();
+      bool saveEditorPreset();
+      bool saveAsEditorPreset();
+      void revertEditorPreset();
 
 	
       private:
@@ -174,6 +181,8 @@ void setShuffleEnabled(int state);
 	void writeConfig();
 	void copyPlaylist();
 	
+	QString m_editorPresetUrl;
+	int m_editorPresetIndex{-1};
 	QPresetEditorDialog * m_QPresetEditorDialog;
 	QDialog * m_hotkeyReferenceDialog{nullptr};
 	QHeaderView * hHeader;

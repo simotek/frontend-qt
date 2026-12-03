@@ -36,9 +36,6 @@
         <verstretch>2</verstretch>
        </sizepolicy>
       </property>
-      <property name="acceptRichText" >
-       <bool>false</bool>
-      </property>
      </widget>
     </item>
     <item>
@@ -57,7 +54,7 @@
  <customwidgets>
   <customwidget>
    <class>QPresetTextEdit</class>
-   <extends>QTextEdit</extends>
+   <extends>QPlainTextEdit</extends>
    <header>qpresettextedit.hpp</header>
   </customwidget>
  </customwidgets>

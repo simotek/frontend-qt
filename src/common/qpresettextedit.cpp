@@ -21,43 +21,69 @@
 
 #include "qpresettextedit.hpp"
 #include <QFile>
-#include <QMessageBox>
-
+#include <QFontDatabase>
 #include <QKeyEvent>
+#include <QMessageBox>
+#include <QTextStream>
 
-void QPresetTextEdit::keyReleaseEvent(QKeyEvent * e) {
-
-	switch (e->key()) {
-		case Qt::Key_S:
-			if (e->modifiers() & Qt::ControlModifier) {
-				emit(applyRequested());
-			}
-			e->accept();
-			break;
-		default:
-			e->ignore();
-	}
-	
+QPresetTextEdit::QPresetTextEdit(QWidget * parent)
+    : QPlainTextEdit(parent)
+{
+    setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    setLineWrapMode(QPlainTextEdit::WidgetWidth);
+    setWordWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+    setTabStopDistance(fontMetrics().horizontalAdvance(' ') * 4);
 }
 
-bool QPresetTextEdit::loadPresetText(QString url) {
-	QFile qfile(url);
-	if (!qfile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-		QMessageBox::warning (0, "Preset File Error", QString(tr("There was a problem trying to open the preset \"%1\".  The file may no longer exist or you may not have permission to read the file.")).arg(url));
-			return false;
-	}
+void QPresetTextEdit::keyPressEvent(QKeyEvent * e) {
+    if (e->key() == Qt::Key_Tab && e->modifiers() == Qt::NoModifier) {
+        insertPlainText("    ");
+        e->accept();
+        return;
+    }
+    QPlainTextEdit::keyPressEvent(e);
+}
 
+void QPresetTextEdit::keyReleaseEvent(QKeyEvent * e) {
+    if (e->modifiers() & Qt::ControlModifier) {
+        if (e->key() == Qt::Key_S) {
+            emit saveRequested();
+            e->accept();
+            return;
+        } else if (e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter) {
+            emit applyRequested();
+            e->accept();
+            return;
+        }
+    }
+    QPlainTextEdit::keyReleaseEvent(e);
+}
 
-	QTextStream in(&qfile);
-	
-	QString buffer;
-	QTextStream out(&buffer);
-	while (!in.atEnd()) {
-		QString line = in.readLine();
-		out << line << "\n";
-	}	
+bool QPresetTextEdit::loadPresetText(const QString& url) {
+    QFile qfile(url);
+    if (!qfile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        QMessageBox::warning(this, tr("Preset File Error"),
+            tr("There was a problem trying to open the preset \"%1\". The file may no longer exist or you may not have permission to read the file.").arg(url));
+        return false;
+    }
 
-	this->setPlainText(out.readAll());
+    QTextStream in(&qfile);
+    setPlainText(in.readAll());
+    document()->setModified(false);
+    return true;
+}
 
-	return true;
+bool QPresetTextEdit::savePresetText(const QString& url) {
+    QFile qfile(url);
+    if (!qfile.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
+        QMessageBox::warning(this, tr("Preset File Error"),
+            tr("There was a problem trying to save the preset \"%1\". You may not have permission to write to the file.").arg(url));
+        return false;
+    }
+
+    QTextStream out(&qfile);
+    out << toPlainText();
+    out.flush();
+    document()->setModified(false);
+    return true;
 }
