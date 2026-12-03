@@ -44,6 +44,7 @@ class QPlaylistModel;
 class QModelIndex;
 class QProjectMConfigDialog;
 class QPresetEditorDialog;
+class QEditorSettingsDialog;
 class QProjectM;
 class QProjectMWidget;
 
@@ -165,6 +166,7 @@ void setShuffleEnabled(int state);
       bool saveEditorPreset();
       bool saveAsEditorPreset();
       void revertEditorPreset();
+      void openEditorSettingsDialog();
 
 	
       private:
@@ -184,6 +186,7 @@ void setShuffleEnabled(int state);
 	QString m_editorPresetUrl;
 	int m_editorPresetIndex{-1};
 	QPresetEditorDialog * m_QPresetEditorDialog;
+	QEditorSettingsDialog * m_editorSettingsDialog{nullptr};
 	QDialog * m_hotkeyReferenceDialog{nullptr};
 	QHeaderView * hHeader;
 	QHeaderView * vHeader;

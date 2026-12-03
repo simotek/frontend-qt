@@ -39,6 +39,11 @@ QPresetTextEdit::QPresetTextEdit(QWidget * parent)
     m_highlighter = new QMilkdropHighlighter(document(), isDark);
 }
 
+void QPresetTextEdit::setEditorFont(const QFont& font) {
+    setFont(font);
+    setTabStopDistance(fontMetrics().horizontalAdvance(' ') * 4);
+}
+
 void QPresetTextEdit::keyPressEvent(QKeyEvent * e) {
     if (e->key() == Qt::Key_Tab && e->modifiers() == Qt::NoModifier) {
         insertPlainText("    ");

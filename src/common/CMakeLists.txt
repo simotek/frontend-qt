@@ -3,6 +3,9 @@ add_library(projectM-Qt-Common STATIC
         configfile.cpp
         configfile.hpp
         nullable.hpp
+        qeditorsettingsdialog.cpp
+        qeditorsettingsdialog.hpp
+        qeditorsettingsdialog.ui
         qmarqueelabel.hpp
         qmilkdrophighlighter.cpp
         qmilkdrophighlighter.hpp

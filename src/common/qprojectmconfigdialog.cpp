@@ -21,6 +21,7 @@
 #include "qprojectmconfigdialog.hpp"
 #include <QtDebug>
 #include <QAction>
+#include <QFontDatabase>
 #include "qplaylistfiledialog.hpp"
 #include <QSettings>
 #include "qprojectmwidget.hpp"

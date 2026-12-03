@@ -37,6 +37,7 @@ public:
 
     bool loadPresetText(const QString& url);
     bool savePresetText(const QString& url);
+    void setEditorFont(const QFont& font);
 
 signals:
     void applyRequested();

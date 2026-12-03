@@ -28,6 +28,7 @@
 #include "qpresettextedit.hpp"
 #include "qprojectm_mainwindow.hpp"
 #include "qprojectmconfigdialog.hpp"
+#include "qeditorsettingsdialog.hpp"
 #include "qprojectmwidget.hpp"
 #include "qxmlplaylisthandler.hpp"
 #include "ui_qpreseteditordialog.h"
@@ -710,6 +711,23 @@ void QProjectM_MainWindow::revertEditorPreset() {
 		ui->editorTextEdit->loadPresetText(m_editorPresetUrl);
 		ui->editorDockWidget->setWindowModified(false);
 	}
+}
+
+void QProjectM_MainWindow::openEditorSettingsDialog() {
+	if (!m_editorSettingsDialog) {
+		m_editorSettingsDialog = new QEditorSettingsDialog(this);
+		connect(m_editorSettingsDialog, &QEditorSettingsDialog::settingsApplied,
+		        this, [this](const QFont& font, bool lineWrap, int tabWidth) {
+			        if (ui->editorTextEdit) {
+				        ui->editorTextEdit->setEditorFont(font);
+				        ui->editorTextEdit->setLineWrapMode(lineWrap ? QPlainTextEdit::WidgetWidth : QPlainTextEdit::NoWrap);
+				        ui->editorTextEdit->setTabStopDistance(ui->editorTextEdit->fontMetrics().horizontalAdvance(' ') * tabWidth);
+			        }
+		        });
+	}
+	m_editorSettingsDialog->show();
+	m_editorSettingsDialog->raise();
+	m_editorSettingsDialog->activateWindow();
 }
 
 void QProjectM_MainWindow::playPreviousPreset() {
@@ -1460,6 +1478,8 @@ void QProjectM_MainWindow::createActions()
 	connect (ui->savePresetPushButton, &QPushButton::clicked, this, [this]() { saveEditorPreset(); });
 	connect (ui->saveAsPresetPushButton, &QPushButton::clicked, this, &QProjectM_MainWindow::saveAsEditorPreset);
 	connect (ui->revertPresetPushButton, &QPushButton::clicked, this, &QProjectM_MainWindow::revertEditorPreset);
+	connect (ui->editorSettingsPushButton, &QPushButton::clicked, this, &QProjectM_MainWindow::openEditorSettingsDialog);
+	connect (ui->actionConfigure_editor, &QAction::triggered, this, &QProjectM_MainWindow::openEditorSettingsDialog);
 
 	connect (ui->editorTextEdit, &QPresetTextEdit::applyRequested, this, &QProjectM_MainWindow::applyEditorPresetToViewer);
 	connect (ui->editorTextEdit, &QPresetTextEdit::saveRequested, this, [this]() { saveEditorPreset(); });
@@ -1627,6 +1647,17 @@ void QProjectM_MainWindow::readSettings()
 	setPlaylistDockVisible(showPlaylist);
 	setPlayerDockVisible(showPlayer);
 	setEditorDockVisible(showEditor);
+
+	QString defaultFontFamily = QFontDatabase::systemFont(QFontDatabase::FixedFont).family();
+	QString editorFontFamily = settings.value("EditorFontFamily", defaultFontFamily).toString();
+	int editorFontSize = settings.value("EditorFontSize", 10).toInt();
+	bool editorLineWrap = settings.value("EditorLineWrap", true).toBool();
+	int editorTabWidth = settings.value("EditorTabWidth", 4).toInt();
+	if (ui->editorTextEdit) {
+		ui->editorTextEdit->setEditorFont(QFont(editorFontFamily, editorFontSize));
+		ui->editorTextEdit->setLineWrapMode(editorLineWrap ? QPlainTextEdit::WidgetWidth : QPlainTextEdit::NoWrap);
+		ui->editorTextEdit->setTabStopDistance(ui->editorTextEdit->fontMetrics().horizontalAdvance(' ') * editorTabWidth);
+	}
 }
 
 void QProjectM_MainWindow::writeSettings()

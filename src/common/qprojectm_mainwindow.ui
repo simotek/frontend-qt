@@ -61,6 +61,7 @@
      <string>&amp;Settings</string>
     </property>
     <addaction name="actionConfigure_projectM"/>
+    <addaction name="actionConfigure_editor"/>
    </widget>
    <widget class="QMenu" name="menuAbout">
     <property name="title">
@@ -623,6 +624,16 @@ p, li { white-space: pre-wrap; }
         </widget>
        </item>
        <item>
+        <widget class="QPushButton" name="editorSettingsPushButton">
+         <property name="toolTip">
+          <string>Configure editor font, size, and display options</string>
+         </property>
+         <property name="text">
+          <string>Settings...</string>
+         </property>
+        </widget>
+       </item>
+       <item>
         <spacer name="editorButtonsSpacer">
          <property name="orientation">
           <enum>Qt::Horizontal</enum>
@@ -835,6 +846,14 @@ p, li { white-space: pre-wrap; }
    </property>
    <property name="shortcut">
     <string>Ctrl+E</string>
+   </property>
+  </action>
+  <action name="actionConfigure_editor">
+   <property name="text">
+    <string>&amp;Editor Settings...</string>
+   </property>
+   <property name="toolTip">
+    <string>Configure preset editor font, size, and display options</string>
    </property>
   </action>
  </widget>
