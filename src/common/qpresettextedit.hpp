@@ -25,12 +25,15 @@
 #include <QPlainTextEdit>
 #include <QtDebug>
 
+class QMilkdropHighlighter;
+
 class QPresetTextEdit: public QPlainTextEdit
 {
     Q_OBJECT
 
 public:
     explicit QPresetTextEdit(QWidget * parent = nullptr);
+    ~QPresetTextEdit() override = default;
 
     bool loadPresetText(const QString& url);
     bool savePresetText(const QString& url);
@@ -42,6 +45,9 @@ signals:
 protected:
     void keyPressEvent(QKeyEvent * e) override;
     void keyReleaseEvent(QKeyEvent * e) override;
+
+private:
+    QMilkdropHighlighter* m_highlighter{nullptr};
 };
 
 #endif

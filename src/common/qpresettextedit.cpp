@@ -20,6 +20,7 @@
  */
 
 #include "qpresettextedit.hpp"
+#include "qmilkdrophighlighter.hpp"
 #include <QFile>
 #include <QFontDatabase>
 #include <QKeyEvent>
@@ -33,6 +34,9 @@ QPresetTextEdit::QPresetTextEdit(QWidget * parent)
     setLineWrapMode(QPlainTextEdit::WidgetWidth);
     setWordWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
     setTabStopDistance(fontMetrics().horizontalAdvance(' ') * 4);
+
+    bool isDark = palette().window().color().lightness() < 128;
+    m_highlighter = new QMilkdropHighlighter(document(), isDark);
 }
 
 void QPresetTextEdit::keyPressEvent(QKeyEvent * e) {
