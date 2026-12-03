@@ -204,6 +204,7 @@ void setShuffleEnabled(int state);
 
       bool _menuVisible;
       bool _menuAndStatusBarsVisible;
+      bool m_isClosing{false};
       QTimer * m_timer;
 	
       void createActions();

@@ -202,10 +202,8 @@ void QProjectM_MainWindow::readConfig(const QString& configFile ) {
 
 QProjectM_MainWindow::~QProjectM_MainWindow()
 {
-
-
-	//this->qprojectMWidget()->mutex()->lock();
-
+	m_isClosing = true;
+	writeSettings();
 
 	for ( QHash<QString, PlaylistItemVector*>::iterator pos = historyHash.begin(); pos != historyHash.end(); ++pos )
 	{
@@ -538,7 +536,9 @@ void QProjectM_MainWindow::setMenuAndStatusBarsVisible(bool visible) {
 void QProjectM_MainWindow::readPlaylistSettings() {
 	const QSettings settings ( "projectM", "qprojectM" );
 
-	/// @bug Hack for default values here. Should be auto placed or something relative to main window.
+	if (settings.contains("windowState")) {
+		return;
+	}
 
 	const QPoint playlistPos = settings.value("playlistPos",
 		 QPoint(200,200)).toPoint();
@@ -555,9 +555,6 @@ void QProjectM_MainWindow::readPlaylistSettings() {
 		ui->presetPlayListDockWidget->move(playlistPos);
 		ui->presetPlayListDockWidget->resize(playlistWindowSize);
 	}
-
-	bool showPlaylist = settings.value("showPlaylistDock", false).toBool();
-	setPlaylistDockVisible(showPlaylist);
 }
 
 void QProjectM_MainWindow::setMenuVisible(bool visible) {
@@ -600,6 +597,8 @@ void QProjectM_MainWindow::setPlaylistDockVisible(bool visible) {
 	if (ui->actionTogglePlaylistDock && ui->actionTogglePlaylistDock->isChecked() != visible) {
 		ui->actionTogglePlaylistDock->setChecked(visible);
 	}
+	QSettings settings("projectM", "qprojectM");
+	settings.setValue("showPlaylistDock", visible);
 }
 
 void QProjectM_MainWindow::setPlayerDockVisible(bool visible) {
@@ -1029,11 +1028,12 @@ void QProjectM_MainWindow::closeEvent ( QCloseEvent *event )
 		return;
 	}
 
+	m_isClosing = true;
+	writeSettings();
+
 	if (m_timer) {
 		m_timer->stop();
 	}
-
-	writeSettings();
 	event->accept();
 	qApp->quit();
 }
@@ -1454,10 +1454,18 @@ void QProjectM_MainWindow::createActions()
 	connect (ui->actionToggleMenuBar, SIGNAL(triggered(bool)), this, SLOT(setMenuBarVisible(bool)));
 	connect (ui->actionToggleStatusBar, SIGNAL(triggered(bool)), this, SLOT(setStatusBarVisible(bool)));
 	connect (ui->actionTogglePlaylistDock, SIGNAL(triggered(bool)), this, SLOT(setPlaylistDockVisible(bool)));
-	connect (ui->presetPlayListDockWidget, SIGNAL(visibilityChanged(bool)), ui->actionTogglePlaylistDock, SLOT(setChecked(bool)));
+	connect (ui->presetPlayListDockWidget, &QDockWidget::visibilityChanged, this, [this](bool visible) {
+		if (m_isClosing) return;
+		if (ui->actionTogglePlaylistDock && ui->actionTogglePlaylistDock->isChecked() != visible) {
+			ui->actionTogglePlaylistDock->setChecked(visible);
+		}
+		QSettings settings("projectM", "qprojectM");
+		settings.setValue("showPlaylistDock", visible);
+	});
 
 	connect (ui->actionTogglePlayerDock, SIGNAL(triggered(bool)), this, SLOT(setPlayerDockVisible(bool)));
 	connect (ui->playerDockWidget, &QDockWidget::visibilityChanged, this, [this](bool visible) {
+		if (m_isClosing) return;
 		if (ui->actionTogglePlayerDock && ui->actionTogglePlayerDock->isChecked() != visible) {
 			ui->actionTogglePlayerDock->setChecked(visible);
 		}
@@ -1467,6 +1475,7 @@ void QProjectM_MainWindow::createActions()
 
 	connect (ui->actionToggleEditorDock, SIGNAL(triggered(bool)), this, SLOT(setEditorDockVisible(bool)));
 	connect (ui->editorDockWidget, &QDockWidget::visibilityChanged, this, [this](bool visible) {
+		if (m_isClosing) return;
 		if (ui->actionToggleEditorDock && ui->actionToggleEditorDock->isChecked() != visible) {
 			ui->actionToggleEditorDock->setChecked(visible);
 		}
@@ -1683,11 +1692,11 @@ void QProjectM_MainWindow::writeSettings()
 
 	settings.setValue("showPresetOverlay", m_QProjectMWidget->overlayEnabled());
 
-	settings.setValue("showMenuBar", menuBar()->isVisible());
-	settings.setValue("showStatusBar", statusBar()->isVisible());
-	settings.setValue("showPlaylistDock", ui->presetPlayListDockWidget->isVisible());
-	settings.setValue("showPlayerDock", ui->playerDockWidget->isVisible());
-	settings.setValue("showEditorDock", ui->editorDockWidget->isVisible());
+	settings.setValue("showMenuBar", ui->actionToggleMenuBar ? ui->actionToggleMenuBar->isChecked() : menuBar()->isVisible());
+	settings.setValue("showStatusBar", ui->actionToggleStatusBar ? ui->actionToggleStatusBar->isChecked() : statusBar()->isVisible());
+	settings.setValue("showPlaylistDock", ui->actionTogglePlaylistDock ? ui->actionTogglePlaylistDock->isChecked() : !ui->presetPlayListDockWidget->isHidden());
+	settings.setValue("showPlayerDock", ui->actionTogglePlayerDock ? ui->actionTogglePlayerDock->isChecked() : !ui->playerDockWidget->isHidden());
+	settings.setValue("showEditorDock", ui->actionToggleEditorDock ? ui->actionToggleEditorDock->isChecked() : !ui->editorDockWidget->isHidden());
 }
 
 void QProjectM_MainWindow::loadFile ( const QString &fileName, int rating, int breed, const Nullable<int> & row)
